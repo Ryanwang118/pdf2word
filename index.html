@@ -396,18 +396,26 @@ $("go").addEventListener("click", async () => {
   $("go").disabled = !file;
 });
 
+const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPadOS reports as Mac
+if (!isMobile) $("shareBtn").textContent = "下載 Word 檔";
+function downloadFile(f) {
+  const url = URL.createObjectURL(f);
+  const a = document.createElement("a");
+  a.href = url; a.download = f.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  setStatus(`已下載「${f.name}」，請到「下載」資料夾查看。`);
+}
 $("shareBtn").addEventListener("click", async () => {
   if (!outFile) return;
-  if (navigator.canShare && navigator.canShare({ files: [outFile] })) {
-    try { await navigator.share({ files: [outFile], title: outFile.name }); }
-    catch (err) { if (err && err.name !== "AbortError") setStatus("分享失敗：" + err.message, true); }
-  } else {
-    const url = URL.createObjectURL(outFile);
-    const a = document.createElement("a");
-    a.href = url; a.download = outFile.name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setStatus("");
+  // phones: share sheet (save to Files / open in app). computers: plain download.
+  if (isMobile && navigator.canShare && navigator.canShare({ files: [outFile] })) {
+    try { await navigator.share({ files: [outFile], title: outFile.name }); return; }
+    catch (err) { if (err && err.name === "AbortError") return; }
   }
+  downloadFile(outFile);
 });
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
